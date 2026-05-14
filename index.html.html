@@ -1,0 +1,1457 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>労働条件通知書 ジェネレーター</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Noto+Serif+JP:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/docx/8.5.0/docx.umd.min.js"></script>
+<style>
+  :root {
+    --ink: #1a1a2e;
+    --ink-soft: #3d3d5c;
+    --cream: #faf8f3;
+    --paper: #ffffff;
+    --accent: #2d6a4f;
+    --accent-light: #52b788;
+    --accent-pale: #d8f3dc;
+    --border: #d4cfc4;
+    --red: #c1121f;
+    --gold: #b5881d;
+    --shadow: rgba(26,26,46,0.08);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--cream);
+    color: var(--ink);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.7;
+  }
+
+  /* Header */
+  .header {
+    background: var(--ink);
+    color: white;
+    padding: 20px 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 3px solid var(--accent-light);
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .header-icon {
+    width: 40px; height: 40px;
+    background: var(--accent-light);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  .header-title { font-family: 'Noto Serif JP', serif; font-size: 18px; font-weight: 700; letter-spacing: 0.05em; }
+  .header-sub { font-size: 11px; color: #aaa; margin-top: 2px; letter-spacing: 0.08em; }
+  .header-badge {
+    background: var(--accent);
+    color: white;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+  }
+
+  /* Layout */
+  .container { max-width: 960px; margin: 0 auto; padding: 32px 24px 80px; }
+
+  /* Steps indicator */
+  .steps {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin-bottom: 32px;
+    background: white;
+    border-radius: 12px;
+    padding: 16px 24px;
+    box-shadow: 0 2px 12px var(--shadow);
+  }
+  .step {
+    display: flex; align-items: center; gap: 8px;
+    flex: 1;
+    position: relative;
+  }
+  .step:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    right: 0; top: 50%;
+    transform: translateY(-50%);
+    width: 2px; height: 20px;
+    background: var(--border);
+  }
+  .step-num {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+    background: var(--border); color: #888;
+    transition: all 0.3s;
+    flex-shrink: 0;
+  }
+  .step.active .step-num { background: var(--accent); color: white; }
+  .step.done .step-num { background: var(--accent-light); color: white; }
+  .step-label { font-size: 12px; color: #888; font-weight: 500; }
+  .step.active .step-label { color: var(--accent); font-weight: 700; }
+  .step.done .step-label { color: var(--accent-light); }
+
+  /* Cards */
+  .card {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 2px 16px var(--shadow);
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+  .card-header {
+    background: var(--ink);
+    color: white;
+    padding: 14px 24px;
+    display: flex; align-items: center; gap: 10px;
+    font-weight: 700; font-size: 13px; letter-spacing: 0.04em;
+  }
+  .card-header .icon { font-size: 16px; }
+  .card-body { padding: 24px; }
+
+  /* Google Sheets section */
+  .sheets-input {
+    display: flex; gap: 10px; align-items: flex-end;
+    margin-bottom: 16px;
+  }
+  .sheets-input .field { flex: 1; }
+
+  /* Form */
+  .field { margin-bottom: 18px; }
+  .field label {
+    display: block;
+    font-size: 12px; font-weight: 700;
+    color: var(--ink-soft);
+    margin-bottom: 6px;
+    letter-spacing: 0.03em;
+  }
+  .field label .req {
+    color: var(--red); font-size: 10px; margin-left: 4px;
+  }
+  .field label .hint {
+    color: #999; font-size: 10px; font-weight: 400; margin-left: 6px;
+  }
+  .field input, .field select, .field textarea {
+    width: 100%;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    color: var(--ink);
+    background: white;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+  }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(45,106,79,0.1);
+  }
+  .field textarea { resize: vertical; min-height: 70px; }
+  .field select { cursor: pointer; }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+
+  /* Employment type tabs */
+  .emp-tabs {
+    display: flex; gap: 8px; margin-bottom: 20px;
+  }
+  .emp-tab {
+    padding: 8px 18px;
+    border: 1.5px solid var(--border);
+    border-radius: 20px;
+    font-size: 12px; font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: white; color: var(--ink-soft);
+  }
+  .emp-tab:hover { border-color: var(--accent); color: var(--accent); }
+  .emp-tab.active {
+    background: var(--accent); color: white;
+    border-color: var(--accent);
+  }
+
+  /* Conditional sections */
+  .conditional { display: none; }
+  .conditional.show { display: block; }
+
+  /* Radio group */
+  .radio-group {
+    display: flex; gap: 12px; flex-wrap: wrap;
+  }
+  .radio-item {
+    display: flex; align-items: center; gap: 6px;
+    cursor: pointer; font-size: 13px;
+  }
+  .radio-item input { width: auto; }
+
+  /* Checkbox group */
+  .check-group { display: flex; gap: 12px; flex-wrap: wrap; }
+  .check-item {
+    display: flex; align-items: center; gap: 6px;
+    cursor: pointer; font-size: 13px;
+  }
+  .check-item input { width: auto; }
+
+  /* Section divider */
+  .section-title {
+    font-size: 12px; font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin: 20px 0 14px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--accent-pale);
+  }
+
+  /* Buttons */
+  .btn {
+    padding: 11px 24px;
+    border-radius: 8px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px; font-weight: 700;
+    cursor: pointer; border: none;
+    transition: all 0.2s; letter-spacing: 0.03em;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: white;
+  }
+  .btn-primary:hover { background: #1b4332; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(45,106,79,0.3); }
+  .btn-secondary {
+    background: white; color: var(--ink-soft);
+    border: 1.5px solid var(--border);
+  }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-generate {
+    background: var(--ink);
+    color: white;
+    padding: 14px 40px;
+    font-size: 15px;
+    width: 100%;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .btn-generate:hover { background: var(--accent); transform: translateY(-2px); box-shadow: 0 6px 20px rgba(26,26,46,0.2); }
+  .btn-generate:disabled { background: #ccc; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  /* Hospital pill */
+  .hospital-info {
+    background: var(--accent-pale);
+    border: 1px solid var(--accent-light);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-top: 10px;
+    font-size: 12px;
+    display: none;
+  }
+  .hospital-info.show { display: block; }
+  .hospital-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; }
+  .hospital-info-item { display: flex; gap: 6px; }
+  .hospital-info-item .k { color: var(--ink-soft); font-weight: 600; }
+  .hospital-info-item .v { color: var(--ink); }
+
+  /* Status */
+  .status {
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 12px;
+    margin-bottom: 14px;
+    display: none;
+  }
+  .status.show { display: block; }
+  .status.loading { background: #e8f4fd; color: #1565c0; }
+  .status.success { background: #e8f5e9; color: #2e7d32; }
+  .status.error { background: #ffebee; color: #c62828; }
+
+  /* Progress */
+  .progress-bar {
+    height: 4px; background: var(--border);
+    border-radius: 2px; overflow: hidden;
+    margin-top: 8px; display: none;
+  }
+  .progress-bar.show { display: block; }
+  .progress-fill {
+    height: 100%; background: var(--accent-light);
+    border-radius: 2px;
+    transition: width 0.3s;
+    width: 0%;
+  }
+
+  /* Bottom actions */
+  .actions {
+    position: sticky;
+    bottom: 0;
+    background: white;
+    border-top: 2px solid var(--border);
+    padding: 16px 24px;
+    display: flex; gap: 12px; justify-content: flex-end;
+    box-shadow: 0 -4px 20px var(--shadow);
+  }
+
+  /* Inline note */
+  .note {
+    font-size: 11px; color: #888;
+    background: #f8f8f8;
+    border-left: 3px solid var(--accent-light);
+    padding: 8px 12px;
+    border-radius: 0 6px 6px 0;
+    margin-top: 6px;
+  }
+
+  /* Spinner */
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner {
+    display: inline-block;
+    width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  /* AI Check */
+  .btn-aicheck {
+    background: linear-gradient(135deg, #1565c0, #0d47a1);
+    color: white;
+    padding: 14px 40px;
+    font-size: 15px;
+    width: 100%;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    margin-bottom: 12px;
+  }
+  .btn-aicheck:hover { background: linear-gradient(135deg, #1976d2, #1565c0); transform: translateY(-2px); box-shadow: 0 6px 20px rgba(21,101,192,0.3); }
+  .btn-aicheck:disabled { background: #ccc; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  .ai-chat-box {
+    display: none;
+    margin-top: 16px;
+    border: 1.5px solid #bbdefb;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .ai-chat-box.show { display: block; }
+  .ai-chat-header {
+    background: #1565c0;
+    color: white;
+    padding: 10px 16px;
+    font-size: 12px; font-weight: 700;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .ai-chat-messages {
+    background: #f5f9ff;
+    padding: 16px;
+    max-height: 480px;
+    overflow-y: auto;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .ai-msg {
+    display: flex; gap: 10px; align-items: flex-start;
+  }
+  .ai-msg.user { flex-direction: row-reverse; }
+  .ai-avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px; flex-shrink: 0;
+    background: #1565c0; color: white;
+  }
+  .ai-msg.user .ai-avatar { background: var(--accent); }
+  .ai-bubble {
+    background: white;
+    border: 1px solid #e0e0e0;
+    border-radius: 12px 12px 12px 2px;
+    padding: 10px 14px;
+    font-size: 13px; line-height: 1.7;
+    max-width: 85%;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    white-space: pre-wrap;
+  }
+  .ai-msg.user .ai-bubble {
+    background: var(--accent);
+    color: white;
+    border-radius: 12px 12px 2px 12px;
+    border-color: transparent;
+  }
+  .ai-bubble.typing::after {
+    content: '▋';
+    animation: blink 0.8s step-end infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .ai-issue { color: #c62828; font-weight: 700; }
+  .ai-warn  { color: #e65100; font-weight: 700; }
+  .ai-ok    { color: #2e7d32; font-weight: 700; }
+
+  .ai-chat-input-row {
+    display: flex; gap: 8px;
+    padding: 12px 16px;
+    background: white;
+    border-top: 1px solid #e0e0e0;
+  }
+  .ai-chat-input-row input {
+    flex: 1;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    outline: none;
+  }
+  .ai-chat-input-row input:focus { border-color: #1565c0; box-shadow: 0 0 0 3px rgba(21,101,192,0.1); }
+  .ai-send-btn {
+    padding: 9px 18px;
+    background: #1565c0; color: white;
+    border: none; border-radius: 8px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px; font-weight: 700;
+    cursor: pointer;
+  }
+  .ai-send-btn:hover { background: #1976d2; }
+  .ai-send-btn:disabled { background: #ccc; cursor: not-allowed; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="header-icon">🏥</div>
+    <div>
+      <div class="header-title">労働条件通知書 ジェネレーター</div>
+      <div class="header-sub">VETERINARY GROUP · LABOR NOTICE GENERATOR</div>
+    </div>
+  </div>
+  <div class="header-badge">獣医師対応版</div>
+</div>
+
+<div class="container">
+
+  <!-- Steps -->
+  <div class="steps">
+    <div class="step active" id="step1">
+      <div class="step-num">1</div>
+      <div class="step-label">病院選択</div>
+    </div>
+    <div class="step" id="step2">
+      <div class="step-num">2</div>
+      <div class="step-label">求職者情報</div>
+    </div>
+    <div class="step" id="step3">
+      <div class="step-num">3</div>
+      <div class="step-label">労働条件</div>
+    </div>
+    <div class="step" id="step4">
+      <div class="step-num">4</div>
+      <div class="step-label">生成</div>
+    </div>
+  </div>
+
+  <!-- STEP 1: CSV Upload & Hospital -->
+  <div class="card" id="card1">
+    <div class="card-header">
+      <span class="icon">📊</span>
+      STEP 1 ― 病院マスタデータ（CSVファイル読み込み）
+    </div>
+    <div class="card-body">
+
+      <div id="statusMsg" class="status"></div>
+
+      <!-- CSV drop zone -->
+      <div id="dropZone" style="
+        border: 2px dashed var(--accent-light);
+        border-radius: 10px;
+        padding: 28px;
+        text-align: center;
+        background: var(--accent-pale);
+        cursor: pointer;
+        transition: all 0.2s;
+        margin-bottom: 14px;
+      "
+        onclick="document.getElementById('csvFile').click()"
+        ondragover="event.preventDefault(); this.style.borderColor='var(--accent)'; this.style.background='#b7e4c7';"
+        ondragleave="this.style.borderColor='var(--accent-light)'; this.style.background='var(--accent-pale)';"
+        ondrop="onFileDrop(event)"
+      >
+        <div style="font-size:32px; margin-bottom:8px;">📂</div>
+        <div style="font-weight:700; color:var(--accent); margin-bottom:4px;">CSVファイルをドロップ または クリックして選択</div>
+        <div style="font-size:12px; color:#666;">Googleスプレッドシート → ファイル → ダウンロード → CSVで保存したファイル</div>
+        <input type="file" id="csvFile" accept=".csv" style="display:none" onchange="loadCSVFile(this.files[0])" />
+      </div>
+
+      <div class="note" style="margin-bottom:16px;">
+        💡 スプレッドシートの列順：<strong>A: 病院名　B: 郵便番号　C: 住所　D: 電話番号　E: FAX　F: 院長名</strong><br>
+        1行目はヘッダー行でもデータ行でも自動判定します。病院を追加したらCSVを再ダウンロードして読み込み直してください。
+      </div>
+
+      <div id="csvLoaded" style="display:none">
+        <div class="field">
+          <label>病院名選択 <span class="req">*</span></label>
+          <select id="hospitalSelect" onchange="onHospitalChange()">
+            <option value="">― 病院を選択してください ―</option>
+          </select>
+        </div>
+        <div class="hospital-info" id="hospitalInfo">
+          <div style="font-weight:700; margin-bottom:8px; color:var(--accent);">📍 病院情報</div>
+          <div class="hospital-info-grid" id="hospitalInfoGrid"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- STEP 2: Applicant Info -->
+  <div class="card" id="card2">
+    <div class="card-header">
+      <span class="icon">👤</span>
+      STEP 2 ― 求職者情報
+    </div>
+    <div class="card-body">
+
+      <div class="row">
+        <div class="field">
+          <label>氏名（漢字） <span class="req">*</span></label>
+          <input type="text" id="applicantName" placeholder="山田 太郎" />
+        </div>
+        <div class="field">
+          <label>氏名（フリガナ）</label>
+          <input type="text" id="applicantKana" placeholder="ヤマダ タロウ" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label>生年月日</label>
+          <input type="date" id="applicantBirth" />
+        </div>
+        <div class="field">
+          <label>性別</label>
+          <select id="applicantGender">
+            <option value="">選択してください</option>
+            <option>男性</option>
+            <option>女性</option>
+            <option>その他・回答しない</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>住所</label>
+        <input type="text" id="applicantAddress" placeholder="東京都渋谷区〇〇1-2-3" />
+      </div>
+
+      <div class="section-title">職種・資格</div>
+      <div class="row">
+        <div class="field">
+          <label>職種 <span class="req">*</span></label>
+          <select id="jobType" onchange="onJobTypeChange()">
+            <option value="獣医師">獣医師</option>
+            <option value="動物看護師(VT)">動物看護師（VT）</option>
+            <option value="トリマー">トリマー</option>
+            <option value="受付・一般スタッフ">受付・一般スタッフ</option>
+          </select>
+        </div>
+        <div class="field" id="licenseField">
+          <label>免許・資格番号</label>
+          <input type="text" id="licenseNumber" placeholder="第〇〇〇〇〇号" />
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- STEP 3: Labor Conditions -->
+  <div class="card" id="card3">
+    <div class="card-header">
+      <span class="icon">📋</span>
+      STEP 3 ― 労働条件
+    </div>
+    <div class="card-body">
+
+      <!-- Employment type -->
+      <div class="section-title">雇用形態</div>
+      <div class="emp-tabs">
+        <div class="emp-tab active" onclick="setEmpType('正社員')">正社員</div>
+        <div class="emp-tab" onclick="setEmpType('契約社員')">契約社員</div>
+        <div class="emp-tab" onclick="setEmpType('パートタイム')">パートタイム</div>
+        <div class="emp-tab" onclick="setEmpType('アルバイト')">アルバイト</div>
+      </div>
+      <input type="hidden" id="empType" value="正社員" />
+
+      <!-- Contract period (non-seishain) -->
+      <div id="contractSection" class="conditional">
+        <div class="row">
+          <div class="field">
+            <label>契約開始日 <span class="req">*</span></label>
+            <input type="date" id="contractStart" />
+          </div>
+          <div class="field">
+            <label>契約終了日 <span class="req">*</span></label>
+            <input type="date" id="contractEnd" />
+          </div>
+        </div>
+        <div class="field">
+          <label>契約更新の有無</label>
+          <div class="radio-group">
+            <label class="radio-item"><input type="radio" name="renewal" value="自動更新あり" checked /> 自動更新あり</label>
+            <label class="radio-item"><input type="radio" name="renewal" value="更新の場合あり" /> 更新の場合あり</label>
+            <label class="radio-item"><input type="radio" name="renewal" value="更新なし" /> 更新なし</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Start date for seishain -->
+      <div id="startDateSection">
+        <div class="field">
+          <label>採用（入社）予定日 <span class="req">*</span></label>
+          <input type="date" id="hireDate" />
+        </div>
+      </div>
+
+      <!-- Trial period -->
+      <div class="field">
+        <label>試用期間</label>
+        <div class="radio-group">
+          <label class="radio-item"><input type="radio" name="trial" value="なし" checked /> なし</label>
+          <label class="radio-item"><input type="radio" name="trial" value="あり" /> あり</label>
+        </div>
+      </div>
+      <div id="trialSection" class="conditional">
+        <div class="row">
+          <div class="field">
+            <label>試用期間（ヶ月）</label>
+            <input type="number" id="trialMonths" placeholder="3" min="1" max="12" />
+          </div>
+          <div class="field">
+            <label>試用期間中の労働条件</label>
+            <input type="text" id="trialCondition" placeholder="本採用時と同条件" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Work location -->
+      <div class="section-title">勤務場所・就業時間</div>
+      <div class="field">
+        <label>勤務場所</label>
+        <input type="text" id="workLocation" placeholder="採用病院と同じ場合は自動入力されます" />
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label>始業時刻</label>
+          <input type="time" id="workStart" value="09:00" />
+        </div>
+        <div class="field">
+          <label>終業時刻</label>
+          <input type="time" id="workEnd" value="18:00" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label>休憩時間（分）</label>
+        <input type="number" id="breakTime" value="60" min="0" max="180" />
+      </div>
+
+      <div class="field">
+        <label>所定休日</label>
+        <div class="check-group" id="holidayGroup">
+          <label class="check-item"><input type="checkbox" value="日曜日" /> 日曜日</label>
+          <label class="check-item"><input type="checkbox" value="月曜日" /> 月曜日</label>
+          <label class="check-item"><input type="checkbox" value="火曜日" /> 火曜日</label>
+          <label class="check-item"><input type="checkbox" value="水曜日" /> 水曜日</label>
+          <label class="check-item"><input type="checkbox" value="木曜日" /> 木曜日</label>
+          <label class="check-item"><input type="checkbox" value="金曜日" /> 金曜日</label>
+          <label class="check-item"><input type="checkbox" value="土曜日" /> 土曜日</label>
+          <label class="check-item"><input type="checkbox" value="祝日" /> 祝日</label>
+          <label class="check-item"><input type="checkbox" value="その他シフト制" /> シフト制</label>
+        </div>
+      </div>
+
+      <!-- Salary -->
+      <div class="section-title">賃金</div>
+
+      <div id="fullSalarySection">
+        <div class="field">
+          <label>賃金形態</label>
+          <div class="radio-group">
+            <label class="radio-item"><input type="radio" name="salaryType" value="月給" checked onchange="onSalaryTypeChange()" /> 月給</label>
+            <label class="radio-item"><input type="radio" name="salaryType" value="日給" onchange="onSalaryTypeChange()" /> 日給</label>
+            <label class="radio-item"><input type="radio" name="salaryType" value="時給" onchange="onSalaryTypeChange()" /> 時給</label>
+          </div>
+        </div>
+        <div class="row-3">
+          <div class="field">
+            <label id="baseSalaryLabel">基本給（月額）</label>
+            <input type="text" id="baseSalary" placeholder="300,000" />
+          </div>
+          <div class="field" id="allowanceField">
+            <label>諸手当（月額）</label>
+            <input type="text" id="allowance" placeholder="50,000" />
+          </div>
+          <div class="field">
+            <label>賞与</label>
+            <select id="bonus">
+              <option value="なし">なし</option>
+              <option value="あり（規定による）">あり（規定による）</option>
+              <option value="あり（年2回）">あり（年2回）</option>
+              <option value="あり（業績連動）">あり（業績連動）</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>給与支払日</label>
+        <input type="text" id="payDay" placeholder="毎月25日" />
+      </div>
+
+      <div class="row">
+        <div class="field">
+          <label>昇給</label>
+          <select id="raise">
+            <option value="あり（年1回・4月）">あり（年1回・4月）</option>
+            <option value="あり（規定による）">あり（規定による）</option>
+            <option value="なし">なし</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>時間外労働</label>
+          <select id="overtime">
+            <option value="なし">なし</option>
+            <option value="あり（月平均〇時間以内）">あり（月平均〇時間以内）</option>
+            <option value="あり（36協定による）">あり（36協定による）</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Benefits -->
+      <div class="section-title">福利厚生・保険</div>
+      <div class="row">
+        <div class="field">
+          <label>社会保険</label>
+          <div class="check-group">
+            <label class="check-item"><input type="checkbox" id="ins_health" checked /> 健康保険</label>
+            <label class="check-item"><input type="checkbox" id="ins_pension" checked /> 厚生年金</label>
+            <label class="check-item"><input type="checkbox" id="ins_employ" checked /> 雇用保険</label>
+            <label class="check-item"><input type="checkbox" id="ins_injury" checked /> 労災保険</label>
+          </div>
+        </div>
+        <div class="field">
+          <label>その他待遇</label>
+          <input type="text" id="benefits" placeholder="交通費全額支給、制服貸与" />
+        </div>
+      </div>
+
+      <!-- Paid leave -->
+      <div class="field">
+        <label>年次有給休暇 <span class="hint">（労働基準法に基づき付与）</span></label>
+        <input type="text" id="paidLeave" value="入社6ヶ月後に10日付与（法定通り）" />
+      </div>
+
+      <!-- Special notes -->
+      <div class="section-title">その他</div>
+      <div class="field">
+        <label>特記事項・備考</label>
+        <textarea id="notes" placeholder="例：当直・夜間対応あり。詳細は別途協議。"></textarea>
+      </div>
+
+      <div class="field">
+        <label>通知書作成日</label>
+        <input type="date" id="noticeDate" />
+      </div>
+
+    </div>
+  </div>
+
+  <!-- STEP 4: AI Check -->
+  <div class="card" id="cardAI">
+    <div class="card-header" style="background: linear-gradient(135deg, #1565c0, #0d47a1);">
+      <span class="icon">🤖</span>
+      STEP 4 ― AIによる労働条件チェック
+    </div>
+    <div class="card-body">
+      <p style="font-size:13px; color:var(--ink-soft); margin-bottom:14px;">入力した労働条件を労働基準法・最低賃金法などの観点からAIがチェックします。気になる点があれば続けて質問できます。</p>
+
+      <button class="btn btn-aicheck" onclick="runAICheck()" id="aiCheckBtn">
+        <span id="aiCheckBtnText">🔍 労働条件をAIチェック</span>
+        <span id="aiCheckSpinner" class="spinner" style="display:none"></span>
+      </button>
+
+      <div class="ai-chat-box" id="aiChatBox">
+        <div class="ai-chat-header">
+          <span>🤖</span> 労働条件 AIアドバイザー
+          <span style="margin-left:auto; font-weight:400; opacity:0.8; font-size:11px;">※ 法的アドバイスの参考情報です。最終判断は専門家にご相談ください。</span>
+        </div>
+        <div class="ai-chat-messages" id="aiChatMessages"></div>
+        <div class="ai-chat-input-row">
+          <input type="text" id="aiFollowUp" placeholder="追加で質問できます（例：試用期間中の給与はどうすべき？）" onkeydown="if(event.key==='Enter') sendFollowUp()" />
+          <button class="ai-send-btn" onclick="sendFollowUp()" id="aiSendBtn">送信</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 5: Generate -->
+  <div class="card" id="card4">
+    <div class="card-header">
+      <span class="icon">📄</span>
+      STEP 5 ― Word文書を生成
+    </div>
+    <div class="card-body">
+      <div id="generateStatus" class="status"></div>
+      <button class="btn btn-generate" onclick="generateDoc()" id="generateBtn">
+        <span id="generateBtnText">⬇️ 労働条件通知書 (Word) を生成・ダウンロード</span>
+        <span id="generateSpinner" class="spinner" style="display:none"></span>
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────
+let hospitals = [];
+let selectedHospital = null;
+
+// ─── Set today's date ─────────────────────────────────────
+document.getElementById('noticeDate').value = new Date().toISOString().slice(0,10);
+
+// ─── Employment type toggle ───────────────────────────────
+function setEmpType(type) {
+  document.getElementById('empType').value = type;
+  document.querySelectorAll('.emp-tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+
+  const isFixed = (type !== '正社員');
+  document.getElementById('contractSection').classList.toggle('show', isFixed);
+  document.getElementById('startDateSection').style.display = isFixed ? 'none' : 'block';
+}
+
+// ─── Trial period toggle ───────────────────────────────────
+document.querySelectorAll('[name="trial"]').forEach(r => {
+  r.addEventListener('change', () => {
+    document.getElementById('trialSection').classList.toggle('show', r.value === 'あり' && r.checked);
+  });
+});
+
+// ─── Salary type change ───────────────────────────────────
+function onSalaryTypeChange() {
+  const type = document.querySelector('[name="salaryType"]:checked').value;
+  document.getElementById('baseSalaryLabel').textContent =
+    type === '月給' ? '基本給（月額）' : type === '日給' ? '基本給（日額）' : '時給';
+  document.getElementById('allowanceField').style.display = type === '時給' ? 'none' : 'block';
+}
+
+// ─── Job type change ──────────────────────────────────────
+function onJobTypeChange() {
+  const type = document.getElementById('jobType').value;
+  document.getElementById('licenseField').style.display =
+    (type === '獣医師' || type === '動物看護師(VT)') ? 'block' : 'none';
+}
+
+// ─── CSV file drag & drop ─────────────────────────────────
+function onFileDrop(e) {
+  e.preventDefault();
+  const zone = document.getElementById('dropZone');
+  zone.style.borderColor = 'var(--accent-light)';
+  zone.style.background = 'var(--accent-pale)';
+  const file = e.dataTransfer.files[0];
+  if (file) loadCSVFile(file);
+}
+
+// ─── Load hospitals from CSV file ────────────────────────
+function loadCSVFile(file) {
+  if (!file) return;
+  if (!file.name.endsWith('.csv')) {
+    showStatus('statusMsg', 'CSVファイル（.csv）を選択してください', 'error');
+    return;
+  }
+
+  showStatus('statusMsg', '読み込み中...', 'loading');
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      // Detect encoding: try UTF-8 first, fallback hint for Shift-JIS
+      let text = e.target.result;
+      hospitals = parseCSV(text);
+
+      if (hospitals.length === 0) throw new Error('データが見つかりませんでした。列順（病院名/郵便番号/住所/電話/FAX/院長名）を確認してください。');
+
+      const sel = document.getElementById('hospitalSelect');
+      sel.innerHTML = '<option value="">― 病院を選択してください ―</option>';
+      hospitals.forEach((h, i) => {
+        sel.innerHTML += `<option value="${i}">${h[0] || '（名前なし）'}</option>`;
+      });
+
+      document.getElementById('csvLoaded').style.display = 'block';
+
+      // Update drop zone to show success
+      const zone = document.getElementById('dropZone');
+      zone.style.borderColor = 'var(--accent)';
+      zone.innerHTML = `
+        <div style="font-size:28px; margin-bottom:6px;">✅</div>
+        <div style="font-weight:700; color:var(--accent); margin-bottom:2px;">${file.name}</div>
+        <div style="font-size:12px; color:#666;">${hospitals.length}件の病院データを読み込みました　<span style="color:var(--accent); text-decoration:underline; cursor:pointer;" onclick="document.getElementById('csvFile').click()">別のファイルに変更</span></div>
+        <input type="file" id="csvFile" accept=".csv" style="display:none" onchange="loadCSVFile(this.files[0])" />
+      `;
+
+      showStatus('statusMsg', `✅ ${hospitals.length}件の病院データを読み込みました`, 'success');
+    } catch(err) {
+      showStatus('statusMsg', `エラー: ${err.message}`, 'error');
+    }
+  };
+
+  // Try UTF-8; if garbled, user can re-export as UTF-8
+  reader.readAsText(file, 'UTF-8');
+}
+
+function parseCSV(csv) {
+  const lines = csv.split(/\r?\n/).filter(l => l.trim());
+  const parsed = lines.map(line => {
+    const cols = [];
+    let cur = '', inQ = false;
+    for (let c of line) {
+      if (c === '"') { inQ = !inQ; }
+      else if (c === ',' && !inQ) { cols.push(cur.trim()); cur = ''; }
+      else cur += c;
+    }
+    cols.push(cur.trim());
+    return cols;
+  });
+
+  // 実際のCSV列構造:
+  // 0=病院ID, 1=法人, 2=孫会社, 3=病院名, 4=都道府県, 5=住所, 6=郵便番号, 7=電話番号, 8=担当マネージャー, ...
+  // ヘッダー行・タイトル行をスキップ（病院IDで始まる行 or 最初の行がタイトルの場合）
+  const dataRows = parsed.filter(r => {
+    const first = (r[0] || '').replace(/"/g, '').trim();
+    // 病院IDパターン（H001など）のみデータ行として扱う
+    return /^H\d+$/i.test(first);
+  });
+
+  // 内部形式に変換: [病院名, 郵便番号, 住所, 電話番号, FAX, 院長名(担当)]
+  return dataRows.map(r => [
+    r[3] || '',  // 病院名
+    r[6] || '',  // 郵便番号
+    (r[4] || '') + (r[5] ? r[5] : ''), // 都道府県+住所
+    r[7] || '',  // 電話番号
+    '',          // FAX（列なし）
+    r[8] || '',  // 担当マネージャー
+  ]).filter(r => r[0]);
+}
+
+function onHospitalChange() {
+  const idx = document.getElementById('hospitalSelect').value;
+  const info = document.getElementById('hospitalInfo');
+  if (idx === '') { info.classList.remove('show'); selectedHospital = null; return; }
+
+  selectedHospital = hospitals[parseInt(idx)];
+  // cols: 0=病院名 1=郵便番号 2=住所 3=電話 4=FAX 5=院長名
+  const [name, zip, addr, tel, fax, director] = selectedHospital;
+
+  document.getElementById('hospitalInfoGrid').innerHTML = `
+    <div class="hospital-info-item"><span class="k">病院名：</span><span class="v">${name||''}</span></div>
+    <div class="hospital-info-item"><span class="k">院長名：</span><span class="v">${director||''}</span></div>
+    <div class="hospital-info-item"><span class="k">〒：</span><span class="v">${zip||''}</span></div>
+    <div class="hospital-info-item"><span class="k">TEL：</span><span class="v">${tel||''}</span></div>
+    <div class="hospital-info-item"><span class="k">住所：</span><span class="v">${addr||''}</span></div>
+    <div class="hospital-info-item"><span class="k">FAX：</span><span class="v">${fax||''}</span></div>
+  `;
+  info.classList.add('show');
+
+  // Auto-fill work location
+  if (!document.getElementById('workLocation').value) {
+    document.getElementById('workLocation').value = addr || '';
+  }
+}
+
+function showStatus(id, msg, type) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.className = `status show ${type}`;
+}
+
+
+// ─── Get checked holidays ─────────────────────────────────
+function getHolidays() {
+  return [...document.querySelectorAll('#holidayGroup input:checked')].map(c => c.value);
+}
+
+// ─── Get insurance list ───────────────────────────────────
+function getInsurance() {
+  const items = [
+    { id: 'ins_health', label: '健康保険' },
+    { id: 'ins_pension', label: '厚生年金保険' },
+    { id: 'ins_employ', label: '雇用保険' },
+    { id: 'ins_injury', label: '労災保険' },
+  ];
+  return items.filter(i => document.getElementById(i.id).checked).map(i => i.label);
+}
+
+// ─── Format date ──────────────────────────────────────────
+function fmtDate(str) {
+  if (!str) return '　　　年　　月　　日';
+  const d = new Date(str);
+  return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;
+}
+
+function v(id) { return document.getElementById(id)?.value?.trim() || ''; }
+
+// ─── Generate Word Document ───────────────────────────────
+async function generateDoc() {
+  const btn = document.getElementById('generateBtn');
+  const btnText = document.getElementById('generateBtnText');
+  const spinner = document.getElementById('generateSpinner');
+
+  // Validation
+  if (!selectedHospital) {
+    showStatus('generateStatus', '⚠️ 病院を選択してください（STEP 1）', 'error');
+    return;
+  }
+  if (!v('applicantName')) {
+    showStatus('generateStatus', '⚠️ 求職者の氏名を入力してください（STEP 2）', 'error');
+    return;
+  }
+
+  btn.disabled = true;
+  btnText.textContent = '生成中...';
+  spinner.style.display = 'inline-block';
+  showStatus('generateStatus', 'Word文書を生成しています...', 'loading');
+
+  try {
+    const [hospName, zip, addr, tel, fax, director] = selectedHospital;
+    const empType = v('empType');
+    const jobType = v('jobType');
+    const salaryType = document.querySelector('[name="salaryType"]:checked')?.value || '月給';
+    const holidays = getHolidays();
+    const insurance = getInsurance();
+    const trialRadio = document.querySelector('[name="trial"]:checked')?.value || 'なし';
+    const renewalRadio = document.querySelector('[name="renewal"]:checked')?.value || '';
+    const isFixed = (empType !== '正社員');
+
+    const {
+      Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
+      AlignmentType, BorderStyle, WidthType, ShadingType, VerticalAlign,
+      HeadingLevel
+    } = docx;
+
+    const pageWidth = 11906; // A4
+    const margins = { top: 1134, right: 1134, bottom: 1134, left: 1134 }; // 2cm
+    const contentWidth = pageWidth - margins.left - margins.right; // 9638
+
+    // Helpers
+    const cell = (text, opts = {}) => new TableCell({
+      width: { size: opts.width || Math.floor(contentWidth/2), type: WidthType.DXA },
+      borders: opts.noBorder ? {
+        top: {style: BorderStyle.NONE}, bottom: {style: BorderStyle.NONE},
+        left: {style: BorderStyle.NONE}, right: {style: BorderStyle.NONE}
+      } : {
+        top:    {style: BorderStyle.SINGLE, size:1, color:'CCCCCC'},
+        bottom: {style: BorderStyle.SINGLE, size:1, color:'CCCCCC'},
+        left:   {style: BorderStyle.SINGLE, size:1, color:'CCCCCC'},
+        right:  {style: BorderStyle.SINGLE, size:1, color:'CCCCCC'},
+      },
+      shading: opts.header ? { fill:'2d6a4f', type: ShadingType.CLEAR } :
+               opts.subheader ? { fill:'d8f3dc', type: ShadingType.CLEAR } :
+               { fill:'FFFFFF', type: ShadingType.CLEAR },
+      margins: { top:80, bottom:80, left:120, right:120 },
+      verticalAlign: VerticalAlign.CENTER,
+      columnSpan: opts.span,
+      children: [new Paragraph({
+        alignment: opts.center ? AlignmentType.CENTER : AlignmentType.LEFT,
+        children: [new TextRun({
+          text: String(text),
+          font: 'MS 明朝',
+          size: opts.small ? 18 : opts.large ? 24 : 20,
+          bold: !!opts.bold,
+          color: opts.header ? 'FFFFFF' : opts.subheader ? '1b4332' : '1a1a2e',
+        })]
+      })]
+    });
+
+    const row = (label, value, opts = {}) => new TableRow({
+      children: [
+        cell(label, { width: Math.floor(contentWidth*0.35), subheader: true, bold: true, small: true }),
+        cell(value, { width: Math.floor(contentWidth*0.65), ...opts }),
+      ]
+    });
+
+    const sectionHeader = (text) => new TableRow({
+      children: [cell(text, { span: 2, width: contentWidth, header: true, bold: true, small: true })]
+    });
+
+    const emptyRow = () => new Paragraph({ children: [new TextRun({ text: '', size: 14 })], spacing: { before: 0, after: 100 } });
+
+    const makeTable = (rows) => new Table({
+      width: { size: contentWidth, type: WidthType.DXA },
+      columnWidths: [Math.floor(contentWidth*0.35), Math.floor(contentWidth*0.65)],
+      rows,
+    });
+
+    // ── Document content ──
+    const children = [];
+
+    // Title
+    children.push(new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 200, after: 400 },
+      children: [new TextRun({
+        text: '労　働　条　件　通　知　書',
+        font: 'MS 明朝', size: 36, bold: true, color: '1a1a2e',
+      })]
+    }));
+
+    // Notice date & employer block
+    children.push(new Paragraph({
+      alignment: AlignmentType.RIGHT,
+      spacing: { before: 0, after: 160 },
+      children: [new TextRun({ text: `通知日：${fmtDate(v('noticeDate'))}`, font: 'MS 明朝', size: 20 })]
+    }));
+
+    children.push(makeTable([
+      sectionHeader('雇用主（使用者）'),
+      row('事業場名称', hospName || ''),
+      row('所在地', zip ? `〒${zip}　${addr}` : addr || ''),
+      row('電話番号', `${tel||''}${fax ? `　FAX：${fax}` : ''}`),
+      row('代表者氏名', director ? `院長　${director}` : ''),
+    ]));
+
+    children.push(emptyRow());
+
+    children.push(makeTable([
+      sectionHeader('労働者'),
+      row('氏名', v('applicantName') + (v('applicantKana') ? `（${v('applicantKana')}）` : '')),
+      ...(v('applicantBirth') ? [row('生年月日', fmtDate(v('applicantBirth')))] : []),
+      ...(v('applicantAddress') ? [row('住所', v('applicantAddress'))] : []),
+      row('職種', jobType + (v('licenseNumber') ? `　免許番号：${v('licenseNumber')}` : '')),
+    ]));
+
+    children.push(emptyRow());
+
+    // Contract
+    const contractRows = [sectionHeader('契約に関する事項')];
+    contractRows.push(row('雇用形態', empType));
+    if (isFixed) {
+      contractRows.push(row('契約期間', `${fmtDate(v('contractStart'))}　〜　${fmtDate(v('contractEnd'))}`));
+      contractRows.push(row('契約更新', renewalRadio));
+    } else {
+      contractRows.push(row('採用予定日', fmtDate(v('hireDate'))));
+    }
+    contractRows.push(row('試用期間', trialRadio === 'あり' ?
+      `あり（${v('trialMonths')||'3'}ヶ月）　条件：${v('trialCondition')||'本採用と同条件'}` : 'なし'));
+    children.push(makeTable(contractRows));
+
+    children.push(emptyRow());
+
+    // Work
+    const workRows = [sectionHeader('就業場所・就業時間')];
+    workRows.push(row('就業場所', v('workLocation') || addr || ''));
+    workRows.push(row('始業・終業時刻', `${v('workStart')||'09:00'}　〜　${v('workEnd')||'18:00'}`));
+    workRows.push(row('休憩時間', `${v('breakTime')||'60'}分`));
+    workRows.push(row('所定休日', holidays.length ? holidays.join('、') : '別途シフト表による'));
+    workRows.push(row('時間外労働', v('overtime') || 'なし'));
+    children.push(makeTable(workRows));
+
+    children.push(emptyRow());
+
+    // Salary
+    const salaryRows = [sectionHeader('賃金')];
+    salaryRows.push(row('賃金形態', salaryType));
+    const baseLbl = salaryType === '月給' ? '基本給（月額）' : salaryType === '日給' ? '基本給（日額）' : '時給';
+    salaryRows.push(row(baseLbl, v('baseSalary') ? `${v('baseSalary')} 円` : '　　　　　円'));
+    if (salaryType !== '時給' && v('allowance')) {
+      salaryRows.push(row('諸手当（月額）', `${v('allowance')} 円`));
+    }
+    salaryRows.push(row('賞与', v('bonus') || 'なし'));
+    salaryRows.push(row('昇給', v('raise') || 'あり（規定による）'));
+    salaryRows.push(row('給与支払日', v('payDay') || '毎月25日'));
+    children.push(makeTable(salaryRows));
+
+    children.push(emptyRow());
+
+    // Benefits
+    const benRows = [sectionHeader('福利厚生・その他')];
+    benRows.push(row('社会保険', insurance.length ? insurance.join('、') : '対象外'));
+    benRows.push(row('その他待遇', v('benefits') || '会社規定による'));
+    benRows.push(row('年次有給休暇', v('paidLeave') || '入社6ヶ月後に10日付与（労働基準法による）'));
+    if (v('notes')) benRows.push(row('特記事項', v('notes')));
+    children.push(makeTable(benRows));
+
+    children.push(emptyRow());
+    children.push(emptyRow());
+
+    // Signature block
+    children.push(new Paragraph({
+      spacing: { before: 400, after: 200 },
+      children: [new TextRun({
+        text: '本書面をもって、上記労働条件を通知します。',
+        font: 'MS 明朝', size: 20,
+      })]
+    }));
+
+    children.push(makeTable([
+      new TableRow({ children: [
+        cell('使用者', { width: Math.floor(contentWidth*0.35), subheader: true, bold: true, small: true }),
+        cell(`${hospName||''}　院長　${director||''}　　　　　　㊞`, { width: Math.floor(contentWidth*0.65) }),
+      ]}),
+      new TableRow({ children: [
+        cell('労働者（受領確認）', { width: Math.floor(contentWidth*0.35), subheader: true, bold: true, small: true }),
+        cell('氏名　　　　　　　　　　　　　　　㊞', { width: Math.floor(contentWidth*0.65) }),
+      ]}),
+    ]));
+
+    // Footer note
+    children.push(new Paragraph({
+      spacing: { before: 300, after: 0 },
+      children: [new TextRun({
+        text: '※ この通知書は、労働基準法第15条に基づく労働条件の明示書面です。',
+        font: 'MS 明朝', size: 16, color: '888888',
+      })]
+    }));
+
+    const doc = new Document({
+      sections: [{
+        properties: {
+          page: {
+            size: { width: 11906, height: 16838 }, // A4
+            margin: margins,
+          }
+        },
+        children,
+      }]
+    });
+
+    const buffer = await Packer.toBuffer(doc);
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const safeName = (v('applicantName') || '求職者').replace(/\s/g,'_');
+    const safeHosp = (hospName || '病院').replace(/\s/g,'_');
+    a.download = `労働条件通知書_${safeHosp}_${safeName}.docx`;
+    a.click();
+    URL.revokeObjectURL(url);
+
+    showStatus('generateStatus', '✅ Word文書を生成しました！ダウンロードをご確認ください。', 'success');
+  } catch(e) {
+    console.error(e);
+    showStatus('generateStatus', `エラーが発生しました: ${e.message}`, 'error');
+  } finally {
+    btn.disabled = false;
+    btnText.textContent = '⬇️ 労働条件通知書 (Word) を生成・ダウンロード';
+    spinner.style.display = 'none';
+  }
+}
+
+// ─── AI Check ─────────────────────────────────────────────
+let aiChatHistory = [];
+
+function collectFormData() {
+  const empType = v('empType');
+  const salaryType = document.querySelector('[name="salaryType"]:checked')?.value || '月給';
+  const holidays = getHolidays();
+  const insurance = getInsurance();
+  const trialRadio = document.querySelector('[name="trial"]:checked')?.value || 'なし';
+  const isFixed = empType !== '正社員';
+
+  return {
+    病院名: selectedHospital ? selectedHospital[0] : '未選択',
+    求職者氏名: v('applicantName') || '未入力',
+    職種: v('jobType'),
+    雇用形態: empType,
+    契約期間: isFixed ? `${v('contractStart')} 〜 ${v('contractEnd')}` : '期間の定めなし',
+    契約更新: isFixed ? (document.querySelector('[name="renewal"]:checked')?.value || '') : '-',
+    採用予定日: isFixed ? '-' : v('hireDate'),
+    試用期間: trialRadio === 'あり' ? `${v('trialMonths') || 3}ヶ月` : 'なし',
+    始業時刻: v('workStart') || '09:00',
+    終業時刻: v('workEnd') || '18:00',
+    休憩時間: `${v('breakTime') || 60}分`,
+    所定休日: holidays.join('、') || '未選択',
+    時間外労働: v('overtime') || '未選択',
+    賃金形態: salaryType,
+    基本給: v('baseSalary') || '未入力',
+    諸手当: v('allowance') || 'なし',
+    賞与: v('bonus'),
+    昇給: v('raise'),
+    給与支払日: v('payDay') || '未入力',
+    社会保険: insurance.join('、') || 'なし',
+    年次有給休暇: v('paidLeave'),
+    特記事項: v('notes') || 'なし',
+  };
+}
+
+// 2024年度 都道府県別地域別最低賃金（円/時）
+const MIN_WAGE = {
+  '北海道': 1010, '青森': 953, '岩手': 952, '宮城': 973, '秋田': 951,
+  '山形': 955, '福島': 955, '茨城': 1005, '栃木': 1004, '群馬': 985,
+  '埼玉': 1078, '千葉': 1076, '東京': 1163, '神奈川': 1162, '新潟': 985,
+  '富山': 990, '石川': 984, '福井': 984, '山梨': 988, '長野': 998,
+  '岐阜': 1001, '静岡': 1034, '愛知': 1077, '三重': 1023, '滋賀': 1017,
+  '京都': 1058, '大阪': 1114, '兵庫': 1052, '奈良': 986, '和歌山': 980,
+  '鳥取': 957, '島根': 962, '岡山': 982, '広島': 1020, '山口': 979,
+  '徳島': 980, '香川': 970, '愛媛': 956, '高知': 952, '福岡': 992,
+  '佐賀': 956, '長崎': 953, '熊本': 952, '大分': 954, '宮崎': 952,
+  '鹿児島': 953, '沖縄': 952,
+};
+
+function getPrefecture(address) {
+  const prefs = Object.keys(MIN_WAGE);
+  for (const p of prefs) {
+    if (address && address.includes(p)) return p;
+  }
+  return null;
+}
+
+function buildSystemPrompt() {
+  const addr = selectedHospital ? (selectedHospital[2] || '') : '';
+  const pref = getPrefecture(addr);
+  const wage = pref ? MIN_WAGE[pref] : null;
+  const wageInfo = wage
+    ? `${pref}（2024年度：${wage.toLocaleString()}円/時）`
+    : '不明（住所から都道府県を判定できませんでした。全国加重平均の1,055円/時を参考にしてください）';
+
+  return `あなたは日本の労働法（労働基準法・最低賃金法・パートタイム労働法・労働契約法など）に精通した人事労務の専門家AIです。
+動物病院グループの採用担当者が作成した「労働条件通知書」の内容を確認し、法的な問題点・注意点・改善提案をわかりやすく日本語で回答してください。
+
+回答のルール：
+- 問題あり・要注意・問題なしを明確に分けて記載
+- 各指摘は【🔴 問題】【🟡 注意】【🟢 OK】の絵文字で始める
+- 最低賃金は勤務地の${wageInfo}を基準に計算すること
+- 月給・日給の場合は所定労働時間から時給換算して比較すること
+- 有期契約の上限（原則3年）、更新上限、無期転換ルール（5年）にも言及
+- 獣医師・動物看護師特有の事情（夜間対応、宿直等）にも触れる
+- 専門家への相談を促す一言を最後に添える
+- 500文字以内で簡潔にまとめる`;
+}
+
+function addAIMessage(role, text, isTyping = false) {
+  const msgs = document.getElementById('aiChatMessages');
+  const div = document.createElement('div');
+  div.className = `ai-msg ${role === 'user' ? 'user' : ''}`;
+  const avatarText = role === 'user' ? '👤' : '🤖';
+  div.innerHTML = `
+    <div class="ai-avatar">${avatarText}</div>
+    <div class="ai-bubble ${isTyping ? 'typing' : ''}" id="${isTyping ? 'typingBubble' : ''}">${text}</div>
+  `;
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  return div.querySelector('.ai-bubble');
+}
+
+async function streamAIResponse(messages) {
+  const bubble = addAIMessage('ai', '', true);
+  let fullText = '';
+
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: 'claude-sonnet-4-20250514',
+      max_tokens: 1000,
+      system: buildSystemPrompt(),
+      messages,
+      stream: true,
+    })
+  });
+
+  if (!res.ok) throw new Error(`APIエラー: ${res.status}`);
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const chunk = decoder.decode(value);
+    const lines = chunk.split('\n').filter(l => l.startsWith('data: '));
+    for (const line of lines) {
+      try {
+        const json = JSON.parse(line.slice(6));
+        if (json.type === 'content_block_delta' && json.delta?.text) {
+          fullText += json.delta.text;
+          bubble.classList.remove('typing');
+          bubble.textContent = fullText;
+          document.getElementById('aiChatMessages').scrollTop = 99999;
+        }
+      } catch {}
+    }
+  }
+
+  bubble.classList.remove('typing');
+  return fullText;
+}
+
+async function runAICheck() {
+  const btn = document.getElementById('aiCheckBtn');
+  const btnText = document.getElementById('aiCheckBtnText');
+  const spinner = document.getElementById('aiCheckSpinner');
+
+  if (!v('applicantName') && !selectedHospital) {
+    alert('先に病院と求職者情報を入力してください（STEP 1〜3）');
+    return;
+  }
+
+  btn.disabled = true;
+  btnText.textContent = 'チェック中...';
+  spinner.style.display = 'inline-block';
+
+  const chatBox = document.getElementById('aiChatBox');
+  chatBox.classList.add('show');
+  document.getElementById('aiChatMessages').innerHTML = '';
+  aiChatHistory = [];
+
+  const formData = collectFormData();
+  const userMsg = `以下の労働条件通知書の内容をチェックしてください。\n\n${Object.entries(formData).map(([k,v]) => `・${k}：${v}`).join('\n')}`;
+
+  aiChatHistory.push({ role: 'user', content: userMsg });
+  addAIMessage('user', '入力した労働条件をチェックしています…');
+
+  try {
+    const reply = await streamAIResponse(aiChatHistory);
+    aiChatHistory.push({ role: 'assistant', content: reply });
+  } catch(e) {
+    addAIMessage('ai', `エラーが発生しました: ${e.message}`);
+  } finally {
+    btn.disabled = false;
+    btnText.textContent = '🔍 労働条件をAIチェック';
+    spinner.style.display = 'none';
+  }
+}
+
+async function sendFollowUp() {
+  const input = document.getElementById('aiFollowUp');
+  const sendBtn = document.getElementById('aiSendBtn');
+  const text = input.value.trim();
+  if (!text) return;
+
+  input.value = '';
+  sendBtn.disabled = true;
+  addAIMessage('user', text);
+  aiChatHistory.push({ role: 'user', content: text });
+
+  try {
+    const reply = await streamAIResponse(aiChatHistory);
+    aiChatHistory.push({ role: 'assistant', content: reply });
+  } catch(e) {
+    addAIMessage('ai', `エラーが発生しました: ${e.message}`);
+  } finally {
+    sendBtn.disabled = false;
+    input.focus();
+  }
+}
+</script>
+</body>
+</html>
