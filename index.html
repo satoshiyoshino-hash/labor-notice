@@ -5,7 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>労働条件通知書 ジェネレーター</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&family=Noto+Serif+JP:wght@400;700&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/docx/8.5.0/docx.umd.min.js"></script>
+<script>
+(function(){
+  const urls=[
+    "https://cdnjs.cloudflare.com/ajax/libs/docx/8.5.0/docx.umd.min.js",
+    "https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js",
+    "https://unpkg.com/docx@8.5.0/build/index.umd.js"
+  ];
+  let i=0;
+  function load(){if(i>=urls.length)return;const s=document.createElement("script");s.src=urls[i++];s.onerror=load;document.head.appendChild(s);}
+  load();
+})();
+</script>
 <style>
   :root {
     --ink: #1a1a2e;
